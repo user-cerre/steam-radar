@@ -1,2 +1,0 @@
-// Dinamic render and modals
-
