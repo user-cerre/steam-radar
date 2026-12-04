@@ -1,0 +1,15 @@
+{
+	"name": "steam-radar",
+	"version": "1.0.0",
+	"type": "commonjs",
+	"main": "client/main.js",
+	"scripts": {
+		"start": "node server/server.js",
+		"seed": "node server/seed.js",
+		"electron": "electron ."
+	},
+	"dependencies": {
+		"electron": "^35.0.0",
+		"mongodb": "^6.14.2"
+	}
+}

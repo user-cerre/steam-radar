@@ -147,3 +147,8 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Local MongoDB data & OS files
+data/
+mongodb-data/
+.DS_Store
