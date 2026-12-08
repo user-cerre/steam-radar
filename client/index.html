@@ -1,44 +1,49 @@
-<!-- Main HTML structure -->
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"  content="width = device-width, initial-scale = 1.0">
-        <title>GamerVaultHub</title>
-        <link rel = "stylesheet" href = "src/css/style.css">
-    </head>
-    <body>
-        <header>
-            <h1>GamerVault Hub</h1>
-            <nav aria-label="Main navigation">
-                <input type="checkbox" id="burger">
-                <label for="burger" class="burger-icon">☰</label>
-
-                <div class="nav-controls">
-                    <!-- Search -->
-                    <label for="search">Search Game:</label>
-                    <input type="text" id="search" placeholder="Type title...">
-
-                    <!-- Prive filter -->
-                    <label for="maxPrice">Max Price ($<span id="price-val">60</span>):</label>
-                    <input type="range" id="maxPrice" min="0" max="60" value="60" step="5">
-
-                    <!-- Dark Mode -->
-                    <button type="button" id="darkMode">🌙 Theme</button>
-                </div>
-            </nav>
-        </header>
-        <main>
-            <section id="games-grid"></section>
-            <dialog id="game-modal">
-                <button type="button" id="closeInfoProtonDB" aria-label="Close modal">&times;</button>
-                <div id="modal-body">
-                </div>
-            </dialog>
-        </main>
-        <footer>
-            <p>GamerVault Hub &copy; 2026 — Version 1.1</p>
-        </footer>
-        <script type="module" src="src/js/app.js"></script>
-    </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https:; object-src 'none'; base-uri 'none'">
+    <title>Steam Radar</title>
+    <link rel="stylesheet" href="src/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>Steam Radar</h1>
+        <section id="account">
+            <form id="login">
+                <label>Username <input name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.\-]{3,32}" required></label>
+                <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+                <button type="submit" value="login">Sign in</button>
+                <button type="submit" value="register">Create account</button>
+            </form>
+            <p id="account-status" role="status"></p>
+        </section>
+        <section id="signed-in" hidden>
+        <p>Signed in as <strong id="username"></strong> <button type="button" id="logout">Sign out</button></p>
+        <form id="filters">
+            <label>Search games <input name="title" type="search" maxlength="120" placeholder="Game title"></label>
+            <label>Max price (USD) <input name="maxPrice" type="number" min="0" step="0.01"></label>
+            <label>Linux compatibility
+                <select name="tier">
+                    <option value="">All tiers</option>
+                    <option value="native">Native</option>
+                    <option value="platinum">Platinum or better</option>
+                    <option value="gold">Gold or better</option>
+                    <option value="silver">Silver or better</option>
+                    <option value="bronze">Bronze or better</option>
+                </select>
+            </label>
+            <label><input name="watchlistOnly" type="checkbox"> Watchlist only</label>
+            <button type="submit">Apply</button>
+            <button type="reset">Clear</button>
+        </form>
+        </section>
+    </header>
+    <main hidden>
+        <p id="status" role="status"></p>
+        <section id="games-grid" aria-label="Games"></section>
+    </main>
+    <script type="module" src="src/js/app.js"></script>
+</body>
 </html>
