@@ -1,11 +1,22 @@
 const http = require('http')
+const https = require('https')
 const { MongoClient, ObjectId, Decimal128 } = require('mongodb')
 
-const PORT = Number(process.env.PORT) || 6000
+// PORT is the HTTP API port; MongoDB connects separately via MONGO_URI (default port 27017).
+const DEFAULT_HTTP_PORT = 6000
+const PORT = process.env.PORT === undefined ? DEFAULT_HTTP_PORT : Number(process.env.PORT)
 const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017'
 const DB_NAME = process.env.MONGODB_DB || 'steam-radar'
 const COLLECTION_NAME = process.env.WATCHLIST_COLLECTION || 'watchlist'
 const MAX_BODY_BYTES = 1024 * 1024
+const MAX_EXTERNAL_RESPONSE_BYTES = 1024 * 1024
+const EXTERNAL_TIMEOUT_MS = 8000
+const MAX_SEARCH_RESULTS = 20
+const PROTONDB_CONCURRENCY = 4
+
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535')
+}
 
 const mongoClient = new MongoClient(MONGO_URI)
 let watchlist
@@ -13,6 +24,190 @@ let watchlist
 function sendJson(res, status, payload) {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(payload))
+}
+
+function getExternalJson(url) {
+    return new Promise((resolve, reject) => {
+        const request = https.get(url, {
+            headers: {
+                Accept: 'application/json',
+                'User-Agent': 'Steam-Radar/1.0 (+https://github.com/user-cerre/gamer-vault-hub)'
+            }
+        }, (response) => {
+            let body = ''
+
+            response.setEncoding('utf8')
+            response.on('data', (chunk) => {
+                body += chunk
+                if (Buffer.byteLength(body) > MAX_EXTERNAL_RESPONSE_BYTES) {
+                    request.destroy(new Error('External response is too large'))
+                }
+            })
+            response.on('end', () => {
+                if (response.statusCode < 200 || response.statusCode >= 300) {
+                    const error = new Error(`External service returned HTTP ${response.statusCode}`)
+                    error.statusCode = response.statusCode
+                    return reject(error)
+                }
+
+                try {
+                    resolve(JSON.parse(body))
+                } catch {
+                    reject(new Error('External service returned invalid JSON'))
+                }
+            })
+        })
+
+        request.setTimeout(EXTERNAL_TIMEOUT_MS, () => {
+            request.destroy(new Error('External service request timed out'))
+        })
+        request.on('error', reject)
+    })
+}
+
+function normalizeCatalogGame(game) {
+    const rawPrice = game.cheapest
+    const numericPrice = rawPrice == null ? NaN : Number(rawPrice)
+    const steamPrice = Number.isFinite(numericPrice) && numericPrice >= 0
+        ? {
+            amount: numericPrice.toFixed(2),
+            currency: 'USD',
+            checkedAt: new Date().toISOString()
+        }
+        : null
+    const rawAppID = game.steamAppID
+    const steamAppID = rawAppID != null && /^\d+$/.test(String(rawAppID))
+        ? String(rawAppID)
+        : null
+
+    return {
+        steamAppID,
+        cheapSharkGameID: game.gameID == null ? null : String(game.gameID),
+        title: String(game.external || game.title || 'Untitled game'),
+        thumb: typeof game.thumb === 'string' ? game.thumb : null,
+        steamPrice,
+        protonDB: null,
+        inWatchlist: false
+    }
+}
+
+async function getProtonData(steamAppID) {
+    if (!steamAppID) return { protonDB: null, unavailable: false }
+
+    try {
+        const data = await getExternalJson(
+            `https://www.protondb.com/api/v1/reports/summaries/${encodeURIComponent(steamAppID)}.json`
+        )
+        const tier = typeof data?.tier === 'string' ? data.tier.trim().toLowerCase() : ''
+        const rawTotal = data?.total
+        let total
+
+        if (rawTotal !== undefined && rawTotal !== null) {
+            total = typeof rawTotal === 'string' && rawTotal.trim() !== ''
+                ? Number(rawTotal)
+                : rawTotal
+            if (
+                (typeof rawTotal !== 'number' && typeof rawTotal !== 'string') ||
+                !Number.isSafeInteger(total) ||
+                total < 0
+            ) {
+                return { protonDB: null, unavailable: true }
+            }
+        }
+
+        if (!tier) return { protonDB: null, unavailable: false }
+
+        return {
+            protonDB: {
+                tier,
+                ...(total === undefined ? {} : { total }),
+                checkedAt: new Date().toISOString()
+            },
+            unavailable: false
+        }
+    } catch (error) {
+        if (error.statusCode === 404) return { protonDB: null, unavailable: false }
+        return { protonDB: null, unavailable: true }
+    }
+}
+
+async function searchCatalog(params) {
+    const title = (params.get('title') || '').trim()
+    if (!title || title.length > 120) {
+        const error = new Error('title must contain between 1 and 120 characters')
+        error.statusCode = 400
+        throw error
+    }
+
+    const maxPrice = params.get('maxPrice')
+    if (maxPrice !== null && (!Number.isFinite(Number(maxPrice)) || Number(maxPrice) < 0)) {
+        const error = new Error('maxPrice must be a non-negative number')
+        error.statusCode = 400
+        throw error
+    }
+
+    const catalogUrl = new URL('https://www.cheapshark.com/api/1.0/games')
+    catalogUrl.searchParams.set('title', title)
+    catalogUrl.searchParams.set('limit', String(MAX_SEARCH_RESULTS))
+
+    let catalog
+    try {
+        catalog = await getExternalJson(catalogUrl)
+    } catch (error) {
+        console.error('CheapShark request failed:', error.message)
+        return {
+            games: [],
+            warnings: { cheapShark: 'Game catalog is temporarily unavailable.' }
+        }
+    }
+
+    if (!Array.isArray(catalog)) {
+        console.error('CheapShark returned an unexpected catalog response')
+        return {
+            games: [],
+            warnings: { cheapShark: 'Game catalog returned an invalid response.' }
+        }
+    }
+
+    let games = catalog
+        .filter((game) => game && typeof game === 'object')
+        .map(normalizeCatalogGame)
+
+    if (maxPrice !== null) {
+        const limit = Number(maxPrice)
+        games = games.filter((game) => game.steamPrice && Number(game.steamPrice.amount) <= limit)
+    }
+
+    const appIDs = games.map((game) => game.steamAppID).filter(Boolean)
+    if (appIDs.length) {
+        const saved = await watchlist.find(
+            { steamAppID: { $in: appIDs } },
+            { projection: { steamAppID: 1 } }
+        ).toArray()
+        const savedIDs = new Set(saved.map((game) => game.steamAppID))
+        games.forEach((game) => { game.inWatchlist = savedIDs.has(game.steamAppID) })
+    }
+
+    const protonResults = []
+    for (let index = 0; index < games.length; index += PROTONDB_CONCURRENCY) {
+        const batch = games.slice(index, index + PROTONDB_CONCURRENCY)
+        const results = await Promise.all(batch.map((game) => getProtonData(game.steamAppID)))
+        protonResults.push(...results)
+    }
+
+    let protonDBUnavailable = false
+    games = games.map((game, index) => {
+        const result = protonResults[index]
+        protonDBUnavailable ||= result.unavailable
+        return { ...game, protonDB: result.protonDB }
+    })
+
+    return {
+        games,
+        warnings: protonDBUnavailable
+            ? { protonDB: 'Some compatibility results are temporarily unavailable.' }
+            : {}
+    }
 }
 
 function serialize(value) {
@@ -151,6 +346,16 @@ function normalizePrice(body) {
     const steamPrice = body.steamPrice
     if (!steamPrice || typeof steamPrice !== 'object' || Array.isArray(steamPrice)) return
 
+    if (Object.prototype.hasOwnProperty.call(steamPrice, 'checkedAt')) {
+        const checkedAt = new Date(steamPrice.checkedAt)
+        if (steamPrice.checkedAt == null || !Number.isFinite(checkedAt.getTime())) {
+            const error = new Error('steamPrice.checkedAt must be a valid date')
+            error.statusCode = 400
+            throw error
+        }
+        steamPrice.checkedAt = checkedAt
+    }
+
     if (!Object.prototype.hasOwnProperty.call(steamPrice, 'amount')) return
 
     const amount = steamPrice.amount
@@ -168,6 +373,49 @@ function normalizePrice(body) {
         const error = new Error('steamPrice.amount is invalid')
         error.statusCode = 400
         throw error
+    }
+}
+
+function normalizeProtonDB(body) {
+    const protonDB = body.protonDB
+    if (!protonDB || typeof protonDB !== 'object' || Array.isArray(protonDB)) return
+
+    if (Object.prototype.hasOwnProperty.call(protonDB, 'tier')) {
+        if (typeof protonDB.tier !== 'string') {
+            const error = new Error('protonDB.tier must be a string')
+            error.statusCode = 400
+            throw error
+        }
+        protonDB.tier = protonDB.tier.trim().toLowerCase()
+    }
+
+    if (Object.prototype.hasOwnProperty.call(protonDB, 'total')) {
+        const rawTotal = protonDB.total
+        const total = typeof rawTotal === 'string' && rawTotal.trim() !== ''
+            ? Number(rawTotal)
+            : rawTotal
+
+        if (
+            (typeof rawTotal !== 'number' && typeof rawTotal !== 'string') ||
+            !Number.isSafeInteger(total) ||
+            total < 0
+        ) {
+            const error = new Error('protonDB.total must be a non-negative integer')
+            error.statusCode = 400
+            throw error
+        }
+
+        protonDB.total = total
+    }
+
+    if (Object.prototype.hasOwnProperty.call(protonDB, 'checkedAt')) {
+        const checkedAt = new Date(protonDB.checkedAt)
+        if (protonDB.checkedAt == null || !Number.isFinite(checkedAt.getTime())) {
+            const error = new Error('protonDB.checkedAt must be a valid date')
+            error.statusCode = 400
+            throw error
+        }
+        protonDB.checkedAt = checkedAt
     }
 }
 
@@ -218,6 +466,11 @@ async function handleRequest(req, res) {
     const path = url.pathname.replace(/\/$/, '') || '/'
 
     try {
+        if (path === '/api/games/search' && req.method === 'GET') {
+            const result = await searchCatalog(url.searchParams)
+            return sendJson(res, 200, result)
+        }
+
         if (path === '/api/watchlist' && req.method === 'GET') {
             validateFilters(url.searchParams)
 
@@ -244,6 +497,7 @@ async function handleRequest(req, res) {
             delete input.updatedAt
 
             normalizePrice(input)
+            normalizeProtonDB(input)
 
             const fields = flattenFields(input)
             fields.steamAppID = steamAppID

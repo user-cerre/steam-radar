@@ -1,6 +1,379 @@
-/* CSS variables, layout and adaptative design */
-body{
-    font-family: 'Montserrat', sans-serif;
-    background-color: #181717;
-    color: #181717;
+:root {
+    color-scheme: dark;
+    font-family: 'Montserrat', 'Segoe UI', sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+
+    --color-background: #090d18;
+    --color-surface: #111827;
+    --color-surface-raised: #172235;
+    --color-border: #26364d;
+    --color-text: #f4f7fb;
+    --color-muted: #a3b0c2;
+    --color-cyan: #21d4f3;
+    --content-width: 1240px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    background: var(--color-background);
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(ellipse at 50% -25%, rgb(31 91 135 / 22%), transparent 58%),
+        var(--color-background);
+    color: var(--color-text);
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+#closeInfoProtonDB:focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 3px;
+}
+
+header {
+    width: 100%;
+    padding: 28px max(24px, calc((100% - var(--content-width)) / 2));
+    border-bottom: 1px solid rgb(119 162 202 / 16%);
+    background: rgb(9 13 24 / 88%);
+    box-shadow: 0 12px 36px rgb(0 0 0 / 18%);
+}
+
+h1 {
+    margin: 0 0 24px;
+    color: var(--color-text);
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+}
+
+h1::first-letter {
+    color: var(--color-cyan);
+}
+
+nav {
+    position: relative;
+}
+
+.burger-icon,
+#burger {
+    display: none;
+}
+
+.nav-controls {
+    display: grid;
+    grid-template-columns: auto minmax(200px, 1fr) auto minmax(140px, 220px) auto;
+    align-items: center;
+    gap: 12px 16px;
+}
+
+.nav-controls label {
+    color: var(--color-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+#search {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+#search::placeholder {
+    color: #78889d;
+}
+
+#search:focus {
+    border-color: var(--color-cyan);
+    box-shadow: 0 0 0 3px rgb(33 212 243 / 12%);
+    outline: none;
+}
+
+#maxPrice {
+    width: 100%;
+    accent-color: var(--color-cyan);
+    cursor: pointer;
+}
+
+#darkMode {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid rgb(33 212 243 / 55%);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-cyan);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+#darkMode:hover {
+    border-color: var(--color-cyan);
+    background: var(--color-cyan);
+    color: #07121a;
+}
+
+main {
+    width: min(var(--content-width), calc(100% - 48px));
+    flex: 1;
+    margin: 0 auto;
+    padding: 36px 0 52px;
+}
+
+#games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    align-items: stretch;
+    gap: 22px;
+}
+
+.game-card {
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: linear-gradient(155deg, rgb(23 34 53 / 96%), rgb(15 23 37 / 98%));
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.game-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(33 212 243 / 72%);
+    box-shadow: 0 14px 32px rgb(0 0 0 / 30%), 0 0 18px rgb(33 212 243 / 8%);
+}
+
+.game-card img {
+    width: 100%;
+    height: 150px;
+    display: block;
+    border-radius: 7px;
+    background: #0a101c;
+    object-fit: cover;
+}
+
+.game-card h3 {
+    margin: 15px 2px 10px;
+    color: var(--color-text);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.game-card p {
+    margin: 4px 2px;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.game-card p:last-of-type {
+    color: var(--color-cyan);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.proton-badge-container {
+    display: flex;
+    margin: auto 0 2px;
+    padding-top: 16px;
+}
+
+.proton-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 4px 10px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: var(--color-muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.proton-badge.tier-platinum {
+    color: #68d8f5;
+}
+
+.proton-badge.tier-gold {
+    color: #f1c75b;
+}
+
+.proton-badge.tier-silver {
+    color: #c2cedb;
+}
+
+.proton-badge.tier-bronze {
+    color: #dc976a;
+}
+
+.proton-badge.tier-borked {
+    color: #ff777e;
+}
+
+dialog#game-modal {
+    width: min(560px, calc(100% - 32px));
+    max-height: min(80vh, 720px);
+    padding: 28px;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 24px 80px rgb(0 0 0 / 55%);
+}
+
+dialog#game-modal::backdrop {
+    background: rgb(3 7 14 / 78%);
+    backdrop-filter: blur(4px);
+}
+
+#closeInfoProtonDB {
+    width: 36px;
+    height: 36px;
+    float: right;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+footer {
+    padding: 20px 24px;
+    border-top: 1px solid rgb(119 162 202 / 16%);
+    color: #8492a6;
+    text-align: center;
+}
+
+footer p {
+    margin: 0;
+    font-size: 0.82rem;
+}
+
+@media (max-width: 760px) {
+    header {
+        padding: 22px 24px;
+    }
+
+    h1 {
+        margin-bottom: 18px;
+    }
+
+    .nav-controls {
+        grid-template-columns: 1fr auto;
+        gap: 10px 12px;
+    }
+
+    .nav-controls label[for="search"] {
+        grid-column: 1 / -1;
+    }
+
+    #search {
+        grid-column: 1 / -1;
+    }
+
+    .nav-controls label[for="maxPrice"] {
+        grid-column: 1 / -1;
+    }
+
+    #maxPrice {
+        grid-column: 1;
+    }
+
+    #darkMode {
+        grid-column: 2;
+        grid-row: 4;
+    }
+
+    main {
+        width: min(var(--content-width), calc(100% - 32px));
+        padding-top: 26px;
+    }
+
+    #games-grid {
+        gap: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    header {
+        padding: 20px 16px;
+    }
+
+    .nav-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .nav-controls label[for="search"],
+    #search,
+    .nav-controls label[for="maxPrice"],
+    #maxPrice,
+    #darkMode {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    #darkMode {
+        justify-self: start;
+    }
+
+    main {
+        width: calc(100% - 32px);
+    }
+
+    #games-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+        gap: 12px;
+    }
+
+    .game-card {
+        padding: 9px;
+    }
+
+    .game-card img {
+        height: 120px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }

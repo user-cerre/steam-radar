@@ -1,0 +1,82 @@
+function resolveApiBaseUrl() {
+    const configuredBase = globalThis.STEAM_RADAR_API_BASE_URL
+    if (configuredBase) {
+        let url
+        try {
+            url = new URL(configuredBase)
+        } catch {
+            throw new Error('STEAM_RADAR_API_BASE_URL must be a valid local HTTP URL.')
+        }
+
+        if (
+            url.protocol !== 'http:' ||
+            !['127.0.0.1', 'localhost'].includes(url.hostname) ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash
+        ) {
+            throw new Error('STEAM_RADAR_API_BASE_URL must point to a local HTTP server.')
+        }
+
+        const path = url.pathname.replace(/\/+$/, '')
+        return `${url.origin}${path.endsWith('/api') ? path : `${path}/api`}`
+    }
+
+    const queryPort = new URLSearchParams(globalThis.location?.search || '').get('apiPort')
+    const configuredPort = globalThis.STEAM_RADAR_API_PORT ?? queryPort ?? 6000
+    const port = Number(configuredPort)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('The local API port must be an integer between 1 and 65535.')
+    }
+
+    return `http://127.0.0.1:${port}/api`
+}
+
+export const API_BASE_URL = resolveApiBaseUrl()
+
+async function requestJson(path, options) {
+    const response = await fetch(`${API_BASE_URL}${path}`, options)
+    let payload
+
+    try {
+        payload = await response.json()
+    } catch {
+        throw new Error('The Steam Radar server returned an invalid response.')
+    }
+
+    if (!response.ok) {
+        throw new Error(payload.error || `Steam Radar server error (${response.status}).`)
+    }
+
+    return payload
+}
+
+export async function searchGames({ title, maxPrice } = {}) {
+    const params = new URLSearchParams({ title })
+    if (maxPrice !== undefined && maxPrice !== '') params.set('maxPrice', maxPrice)
+    return requestJson(`/games/search?${params}`)
+}
+
+export async function getWatchlist({ title, maxPrice, linuxTier } = {}) {
+    const params = new URLSearchParams()
+    if (title) params.set('title', title)
+    if (maxPrice !== undefined && maxPrice !== '') params.set('maxPrice', maxPrice)
+    if (linuxTier) params.set('linuxTier', linuxTier)
+    const query = params.toString()
+    return requestJson(`/watchlist${query ? `?${query}` : ''}`)
+}
+
+export async function saveToWatchlist(game) {
+    return requestJson('/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            steamAppID: game.steamAppID,
+            cheapSharkGameID: game.cheapSharkGameID,
+            title: game.title,
+            steamPrice: game.steamPrice,
+            protonDB: game.protonDB
+        })
+    })
+}
