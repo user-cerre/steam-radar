@@ -1,4 +1,4 @@
-import { getWatchlist, saveToWatchlist, searchGames } from './api.js'
+import { getWatchlist, removeFromWatchlist, saveToWatchlist, searchGames } from './api.js'
 import { renderGames } from './ui.js'
 
 const filters = document.querySelector('#filters')
@@ -46,7 +46,7 @@ async function loadGames() {
             ? result.games.map((game) => ({ ...game, inWatchlist: true }))
             : filterByTier(result.games, tier)
 
-        renderGames(visibleGames, gamesGrid)
+        renderGames(visibleGames, gamesGrid, { watchlistOnly })
 
         const warningMessages = Object.values(result.warnings || {})
         if (warningMessages.length) {
@@ -72,23 +72,50 @@ filters.addEventListener('reset', () => {
 })
 
 gamesGrid.addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-save-game]')
+    const button = event.target.closest('[data-follow-game], [data-unfollow-game]')
     if (!button) return
 
     const card = button.closest('.game-card')
     const game = JSON.parse(card.dataset.game)
+    const isFollowing = button.hasAttribute('data-follow-game')
+    const wasWatchlistView = filters.elements.watchlistOnly.checked
     button.disabled = true
-    button.textContent = 'Saving…'
+    button.textContent = isFollowing ? 'Following…' : 'Unfollowing…'
+
     try {
-        await saveToWatchlist(game)
-        button.textContent = 'In watchlist'
-        button.removeAttribute('data-save-game')
+        if (isFollowing) {
+            await saveToWatchlist(game)
+            game.inWatchlist = true
+            card.dataset.game = JSON.stringify(game)
+            button.removeAttribute('data-follow-game')
+            button.dataset.unfollowGame = ''
+            button.textContent = 'Following'
+            button.disabled = false
+        } else {
+            await removeFromWatchlist(game.steamAppID)
+            if (wasWatchlistView) {
+                card.remove()
+                const remaining = gamesGrid.querySelectorAll('.game-card').length
+                status.textContent = remaining
+                    ? `${remaining} game${remaining === 1 ? '' : 's'} in your watchlist.`
+                    : 'Your watchlist is empty.'
+            } else {
+                game.inWatchlist = false
+                card.dataset.game = JSON.stringify(game)
+                button.removeAttribute('data-unfollow-game')
+                button.dataset.followGame = ''
+                button.textContent = 'Follow'
+                button.disabled = false
+            }
+        }
     } catch (error) {
         button.disabled = false
-        button.textContent = 'Add to watchlist'
-        status.textContent = error.message || 'Could not save this game.'
+        button.textContent = isFollowing
+            ? 'Follow'
+            : wasWatchlistView ? 'Unfollow' : 'Following'
+        status.textContent = error.message || 'Could not update your watchlist.'
     }
 })
 
 main.hidden = false
-status.textContent = 'Search for a game to see its USD price and Linux compatibility.'
+loadGames()

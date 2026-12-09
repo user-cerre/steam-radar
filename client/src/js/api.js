@@ -75,8 +75,19 @@ export async function saveToWatchlist(game) {
             steamAppID: game.steamAppID,
             cheapSharkGameID: game.cheapSharkGameID,
             title: game.title,
+            thumb: game.thumb,
             steamPrice: game.steamPrice,
             protonDB: game.protonDB
         })
+    })
+}
+
+export async function removeFromWatchlist(steamAppID) {
+    if (steamAppID == null || String(steamAppID).trim() === '') {
+        throw new Error('A Steam app ID is required to unfollow a game.')
+    }
+
+    return requestJson(`/watchlist/${encodeURIComponent(steamAppID)}`, {
+        method: 'DELETE'
     })
 }

@@ -4,34 +4,68 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:*; img-src 'self' https:; object-src 'none'; base-uri 'none'">
-    <title>Steam Radar</title>
+    <meta name="description" content="Find game deals and check Linux compatibility with Steam Radar.">
+    <meta name="theme-color" content="#0b1622">
+    <title>Steam Radar - Game deals and Linux compatibility</title>
     <link rel="stylesheet" href="src/css/style.css">
+    <link rel="stylesheet" href="src/css/animations.css">
 </head>
 <body>
-    <header>
-        <h1>Steam Radar</h1>
-        <form id="filters">
-            <label>Search games <input name="title" type="search" maxlength="120" placeholder="Game title"></label>
-            <label>Max price (USD) <input name="maxPrice" type="number" min="0" step="0.01"></label>
-            <label>Linux compatibility
-                <select name="tier">
-                    <option value="">All tiers</option>
-                    <option value="native">Native</option>
-                    <option value="platinum">Platinum or better</option>
-                    <option value="gold">Gold or better</option>
-                    <option value="silver">Silver or better</option>
-                    <option value="bronze">Bronze or better</option>
-                </select>
-            </label>
-            <label><input name="watchlistOnly" type="checkbox"> Watchlist only</label>
-            <button type="submit">Apply</button>
-            <button type="reset">Clear</button>
-        </form>
+    <a class="skip-link" href="#main-content">Skip to results</a>
+    <header class="site-header">
+        <div class="header-content">
+            <form id="filters" class="nav-controls" aria-label="Search games and filters">
+                <h1 class="brand"><span>Steam</span> Radar</h1>
+                <div class="filter-search">
+                    <label class="visually-hidden" for="search">Search Steam games</label>
+                    <input id="search" name="title" type="search" maxlength="120" autocomplete="off" placeholder="Search Steam games...">
+                </div>
+                <details class="filter-panel">
+                    <summary>Filters</summary>
+                    <div class="filter-panel-content">
+                        <div class="filter-field">
+                            <label for="maxPrice">Max price (USD)</label>
+                            <input id="maxPrice" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Any price">
+                        </div>
+                        <div class="filter-field">
+                            <label for="tier">Linux compatibility</label>
+                            <select id="tier" name="tier">
+                                <option value="">All ProtonDB tiers</option>
+                                <option value="native">Native</option>
+                                <option value="platinum">Platinum or better</option>
+                                <option value="gold">Gold or better</option>
+                                <option value="silver">Silver or better</option>
+                                <option value="bronze">Bronze or better</option>
+                            </select>
+                        </div>
+                        <label class="filter-watchlist" for="watchlistOnly">
+                            <input id="watchlistOnly" name="watchlistOnly" type="checkbox" checked>
+                            <span>Watchlist only</span>
+                        </label>
+                        <div class="filter-actions">
+                            <button class="button button-primary" type="submit">Apply</button>
+                            <button class="button button-secondary" type="reset">Clear</button>
+                        </div>
+                    </div>
+                </details>
+            </form>
+        </div>
     </header>
-    <main>
-        <p id="status" role="status"></p>
-        <section id="games-grid" aria-label="Games"></section>
+    <main id="main-content">
+        <section aria-labelledby="results-title">
+            <div class="results-heading">
+                <div>
+                    <p class="eyebrow">Your next favorite is out there</p>
+                    <h2 id="results-title">Explore games</h2>
+                </div>
+                <p id="status" role="status" aria-live="polite" aria-atomic="true">Search for a title to see its price and Linux compatibility.</p>
+            </div>
+            <section id="games-grid" aria-label="Game search results"></section>
+        </section>
     </main>
+    <footer class="page-footer">
+        <p>Prices shown in USD. Compatibility data provided by ProtonDB.</p>
+    </footer>
     <script type="module" src="src/js/app.js"></script>
 </body>
 </html>
