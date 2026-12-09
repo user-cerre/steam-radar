@@ -5,6 +5,14 @@ const filters = document.querySelector('#filters')
 const gamesGrid = document.querySelector('#games-grid')
 const status = document.querySelector('#status')
 const main = document.querySelector('main')
+const pending = new Set()
+let visibleGames = []
+let appliedFilters
+let generation = 0
+
+function render() {
+    renderGames(visibleGames, gamesGrid, { watchlistOnly: appliedFilters.watchlistOnly, pending })
+}
 
 function filterByTier(games, tier) {
     if (!tier) return games
@@ -23,17 +31,25 @@ function filterByTier(games, tier) {
     })
 }
 
-async function loadGames() {
+function readFilters() {
     const formData = new FormData(filters)
     const title = String(formData.get('title') || '').trim()
     const rawMaxPrice = String(formData.get('maxPrice') || '').trim()
     const maxPrice = rawMaxPrice === '' ? undefined : rawMaxPrice
     const tier = String(formData.get('tier') || '')
     const watchlistOnly = formData.get('watchlistOnly') === 'on'
+    return { title, maxPrice, tier, watchlistOnly }
+}
+
+async function loadGames(query = readFilters()) {
+    const current = ++generation
+    appliedFilters = query
+    const { title, maxPrice, tier, watchlistOnly } = query
+    visibleGames = []
+    render()
 
     if (!title && !watchlistOnly) {
         status.textContent = 'Enter a title to search the catalog, or enable Watchlist only to see all saved games.'
-        gamesGrid.replaceChildren()
         return
     }
 
@@ -42,11 +58,12 @@ async function loadGames() {
         const result = watchlistOnly
             ? { games: await getWatchlist({ title, maxPrice, linuxTier: tier }), warnings: {} }
             : await searchGames({ title, maxPrice })
-        const visibleGames = watchlistOnly
+        if (generation !== current) return
+        visibleGames = watchlistOnly
             ? result.games.map((game) => ({ ...game, inWatchlist: true }))
             : filterByTier(result.games, tier)
 
-        renderGames(visibleGames, gamesGrid, { watchlistOnly })
+        render()
 
         const warningMessages = Object.values(result.warnings || {})
         if (warningMessages.length) {
@@ -57,7 +74,7 @@ async function loadGames() {
             status.textContent = 'No games found with the selected filters.'
         }
     } catch (error) {
-        gamesGrid.replaceChildren()
+        if (generation !== current) return
         status.textContent = error.message || 'Unable to load games. Check that the local server is running.'
     }
 }
@@ -73,48 +90,47 @@ filters.addEventListener('reset', () => {
 
 gamesGrid.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-follow-game], [data-unfollow-game]')
-    if (!button) return
+    if (!button || button.disabled) return
 
     const card = button.closest('.game-card')
     const game = JSON.parse(card.dataset.game)
-    const isFollowing = button.hasAttribute('data-follow-game')
-    const wasWatchlistView = filters.elements.watchlistOnly.checked
-    button.disabled = true
-    button.textContent = isFollowing ? 'Following…' : 'Unfollowing…'
+    const id = String(game.steamAppID ?? '').trim()
+    if (!id || pending.has(id)) return
 
+    const isFollowing = button.hasAttribute('data-follow-game')
+    const current = generation
+    pending.add(id)
+    render()
+
+    let succeeded = false
     try {
         if (isFollowing) {
             await saveToWatchlist(game)
-            game.inWatchlist = true
-            card.dataset.game = JSON.stringify(game)
-            button.removeAttribute('data-follow-game')
-            button.dataset.unfollowGame = ''
-            button.textContent = 'Following'
-            button.disabled = false
         } else {
-            await removeFromWatchlist(game.steamAppID)
-            if (wasWatchlistView) {
-                card.remove()
-                const remaining = gamesGrid.querySelectorAll('.game-card').length
-                status.textContent = remaining
-                    ? `${remaining} game${remaining === 1 ? '' : 's'} in your watchlist.`
-                    : 'Your watchlist is empty.'
-            } else {
-                game.inWatchlist = false
-                card.dataset.game = JSON.stringify(game)
-                button.removeAttribute('data-unfollow-game')
-                button.dataset.followGame = ''
-                button.textContent = 'Follow'
-                button.disabled = false
-            }
+            await removeFromWatchlist(id)
         }
+        succeeded = true
     } catch (error) {
-        button.disabled = false
-        button.textContent = isFollowing
-            ? 'Follow'
-            : wasWatchlistView ? 'Unfollow' : 'Following'
         status.textContent = error.message || 'Could not update your watchlist.'
+    } finally {
+        pending.delete(id)
     }
+
+    if (succeeded && generation !== current) {
+        await loadGames(appliedFilters)
+        return
+    }
+
+    if (succeeded) {
+        const matches = item => String(item.steamAppID ?? '').trim() === id
+        if (appliedFilters.watchlistOnly && !isFollowing) {
+            visibleGames = visibleGames.filter(item => !matches(item))
+        } else {
+            visibleGames = visibleGames.map(item => matches(item) ? { ...item, inWatchlist: isFollowing } : item)
+        }
+        status.textContent = isFollowing ? 'Game added to your watchlist.' : 'Game removed from your watchlist.'
+    }
+    render()
 })
 
 main.hidden = false

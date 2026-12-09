@@ -36,23 +36,32 @@ function resolveApiBaseUrl() {
 export const API_BASE_URL = resolveApiBaseUrl()
 
 async function requestJson(path, options) {
-    const response = await fetch(`${API_BASE_URL}${path}`, options)
+    let status
+    let text
+    if (globalThis.steamRadar) {
+        ({ status, text } = await globalThis.steamRadar.request(path, options?.method ?? 'GET', options?.body))
+    } else {
+        const response = await fetch(`${API_BASE_URL}${path}`, options)
+        status = response.status
+        text = await response.text()
+    }
+    if (status === 204) return null
     let payload
 
     try {
-        payload = await response.json()
+        payload = JSON.parse(text)
     } catch {
         throw new Error('The Steam Radar server returned an invalid response.')
     }
 
-    if (!response.ok) {
-        throw new Error(payload.error || `Steam Radar server error (${response.status}).`)
+    if (status < 200 || status >= 300) {
+        throw new Error(payload?.error || `Steam Radar server error (${status}).`)
     }
 
     return payload
 }
 
-export async function searchGames({ title, maxPrice } = {}) {
+export async function searchGames({ title = '', maxPrice } = {}) {
     const params = new URLSearchParams({ title })
     if (maxPrice !== undefined && maxPrice !== '') params.set('maxPrice', maxPrice)
     return requestJson(`/games/search?${params}`)
@@ -87,7 +96,7 @@ export async function removeFromWatchlist(steamAppID) {
         throw new Error('A Steam app ID is required to unfollow a game.')
     }
 
-    return requestJson(`/watchlist/${encodeURIComponent(steamAppID)}`, {
+    return requestJson(`/watchlist/${encodeURIComponent(String(steamAppID).trim())}`, {
         method: 'DELETE'
     })
 }

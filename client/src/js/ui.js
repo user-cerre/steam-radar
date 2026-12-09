@@ -9,22 +9,16 @@ export function createProtonBadge(tier) {
     return protonBadge
 }
 
-function getImageUrl(game) {
-    const candidate = typeof game.thumb === 'string' && game.thumb.trim()
-        ? game.thumb
-        : game.steamAppID
-            ? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${encodeURIComponent(game.steamAppID)}/header.jpg`
-            : ''
-
+function getThumbnail(thumb) {
     try {
-        const imageUrl = new URL(candidate)
+        const imageUrl = new URL(thumb)
         return imageUrl.protocol === 'https:' ? imageUrl.href : ''
     } catch {
         return ''
     }
 }
 
-export function renderGames(games, container, { watchlistOnly = false } = {}) {
+export function renderGames(games, container, { watchlistOnly = false, pending } = {}) {
     container.replaceChildren()
 
     games.forEach((game) => {
@@ -32,12 +26,20 @@ export function renderGames(games, container, { watchlistOnly = false } = {}) {
         card.className = 'game-card'
         if (game.steamAppID) card.dataset.steamAppid = game.steamAppID
 
-        const imageUrl = getImageUrl(game)
-        if (imageUrl) {
+        const id = String(game.steamAppID ?? '').trim()
+        const thumbnail = getThumbnail(game.thumb)
+        const cover = /^\d+$/.test(id)
+            ? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`
+            : ''
+        if (thumbnail || cover) {
             const image = document.createElement('img')
-            image.src = imageUrl
             image.alt = ''
             image.loading = 'lazy'
+            image.addEventListener('error', () => {
+                if (cover && image.src !== cover) image.src = cover
+                else image.remove()
+            })
+            image.src = thumbnail || cover
             card.appendChild(image)
         }
 
@@ -70,13 +72,19 @@ export function renderGames(games, container, { watchlistOnly = false } = {}) {
             ? 'Unfollow'
             : game.inWatchlist ? 'Following' : 'Follow'
 
-        if (watchlistOnly || game.inWatchlist) {
+        if (!id) {
+            actionButton.disabled = true
+        } else if (watchlistOnly || game.inWatchlist) {
             actionButton.dataset.unfollowGame = ''
             if (watchlistOnly) actionButton.classList.add('button-unfollow')
         } else if (game.steamAppID && game.cheapSharkGameID) {
             actionButton.dataset.followGame = ''
         } else {
             actionButton.disabled = true
+        }
+        if (pending?.has(id)) {
+            actionButton.disabled = true
+            actionButton.textContent = game.inWatchlist || watchlistOnly ? 'Unfollowing…' : 'Saving…'
         }
 
         card.dataset.game = JSON.stringify(game)
