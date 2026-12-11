@@ -63,7 +63,7 @@ async function seed() {
 				updateOne: {
 					filter: { steamAppID },
 					update: {
-						$set: fields,
+						$set: { ...fields, updatedAt: now },
 						$setOnInsert: { steamAppID, addedAt: now },
 					},
 					upsert: true,
