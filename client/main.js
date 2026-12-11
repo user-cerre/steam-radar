@@ -2,13 +2,25 @@ const { app, BrowserWindow, ipcMain } = require('electron')
 const http = require('node:http')
 const path = require('node:path')
 
+const API_REQUEST_TIMEOUT_MS = 60000
+const MAX_API_RESPONSE_BYTES = 10 * 1024 * 1024
+
 function getApiPort() {
     const portArgument = process.argv.find(argument => argument.startsWith('--apiPort='))
     let value = process.env.STEAM_RADAR_API_PORT ?? process.env.API_PORT ?? '6000'
     if (portArgument) value = portArgument.slice('--apiPort='.length)
 
+    if (value.length === 0) {
+        throw new Error('The local API port must be an integer between 1 and 65535.')
+    }
+    for (const character of value) {
+        if (character < '0' || character > '9') {
+            throw new Error('The local API port must be an integer between 1 and 65535.')
+        }
+    }
+
     const port = Number(value)
-    if (!/^\d+$/.test(value) || port < 1 || port > 65535) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error('The local API port must be an integer between 1 and 65535.')
     }
     return port
@@ -17,47 +29,65 @@ function getApiPort() {
 const apiPort = getApiPort()
 let mainWindow
 
+function isDigitsOnly(value) {
+    if (!value) return false
+    for (const character of value) {
+        if (character < '0' || character > '9') return false
+    }
+    return true
+}
+
 function isAllowedRoute(method, route) {
-    if (typeof route !== 'string' || /[#\r\n]/.test(route)) return false
+    if (typeof route !== 'string') return false
+    if (route.includes('#') || route.includes('\r') || route.includes('\n')) return false
 
     if (method === 'GET') {
-        const [pathname] = route.split('?')
+        const queryStart = route.indexOf('?')
+        const pathname = queryStart === -1 ? route : route.substring(0, queryStart)
         return pathname === '/games/search' || pathname === '/watchlist'
     }
     if (method === 'POST') return route === '/watchlist'
     if (method !== 'DELETE') return false
 
-    const match = route.match(/^\/watchlist\/([a-zA-Z0-9_%.-]+)$/)
-    if (!match) return false
-
-    try {
-        const id = decodeURIComponent(match[1])
-        return id !== '.' && id !== '..'
-    } catch {
-        return false
-    }
+    const watchlistPath = '/watchlist/'
+    if (!route.startsWith(watchlistPath)) return false
+    return isDigitsOnly(route.substring(watchlistPath.length))
 }
 
 // Fetch blocks port 6000, so we use Node's HTTP client for the local server.
 function requestApi(route, method, body) {
     return new Promise((resolve, reject) => {
+        let responseBytes = 0
+        let responseTooLarge = false
         const request = http.request({
             hostname: '127.0.0.1',
             port: apiPort,
             path: `/api${route}`,
             method,
             headers: method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
-            signal: AbortSignal.timeout(30000)
+            signal: AbortSignal.timeout(API_REQUEST_TIMEOUT_MS)
         }, response => {
             response.setEncoding('utf8')
             let text = ''
             response.on('data', chunk => {
+                responseBytes += Buffer.byteLength(chunk)
+                if (responseBytes > MAX_API_RESPONSE_BYTES) {
+                    responseTooLarge = true
+                    reject(new Error('The Steam Radar response is too large.'))
+                    request.destroy()
+                    return
+                }
                 text += chunk
             })
-            response.on('error', () => reject(new Error('The Steam Radar response was interrupted.')))
+            response.on('error', () => {
+                if (!responseTooLarge) {
+                    reject(new Error('The Steam Radar response was interrupted.'))
+                }
+            })
             response.on('end', () => resolve({ status: response.statusCode, text }))
         })
         request.on('error', error => {
+            if (responseTooLarge) return
             if (error.cause?.name === 'TimeoutError') {
                 reject(new Error('The Steam Radar server took too long to respond.'))
             } else {
@@ -94,6 +124,7 @@ function createWindow() {
             sandbox: true
         }
     })
+    mainWindow.removeMenu()
     mainWindow.webContents.on('will-navigate', event => event.preventDefault())
     mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     mainWindow.on('closed', () => {

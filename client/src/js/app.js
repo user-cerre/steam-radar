@@ -4,7 +4,6 @@ import { renderGames } from './ui.js'
 const filters = document.querySelector('#filters')
 const gamesGrid = document.querySelector('#games-grid')
 const status = document.querySelector('#status')
-const main = document.querySelector('main')
 const pending = new Set()
 let visibleGames = []
 let appliedFilters
@@ -111,7 +110,9 @@ gamesGrid.addEventListener('click', async (event) => {
         }
         succeeded = true
     } catch (error) {
-        status.textContent = error.message || 'Could not update your watchlist.'
+        if (generation === current) {
+            status.textContent = error.message || 'Could not update your watchlist.'
+        }
     } finally {
         pending.delete(id)
     }
@@ -133,5 +134,4 @@ gamesGrid.addEventListener('click', async (event) => {
     render()
 })
 
-main.hidden = false
 loadGames()

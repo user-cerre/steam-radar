@@ -45,7 +45,6 @@ async function requestJson(path, options) {
         status = response.status
         text = await response.text()
     }
-    if (status === 204) return null
     let payload
 
     try {
