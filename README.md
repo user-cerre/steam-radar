@@ -17,33 +17,22 @@ the reference below to display.
 
 ## Run Electron with the department VM API
 
-> **VM address pending confirmation:** replace `<VM_HOST_DEI>` and
-> `<REMOTE_API_PORT>` with the final host and port provided by the department.
-> The API base URL will be `http://<VM_HOST_DEI>:<REMOTE_API_PORT>`.
-
-The current Electron main process connects to `127.0.0.1`; it does not accept a
-remote hostname. To use the API on the VM without changing application code,
-open an SSH tunnel in one terminal:
+The live API is deployed at `http://10.17.0.187:3000` and is reachable from the
+department network or VPN. Start Electron from the project directory:
 
 ```sh
-ssh -N -L 3000:127.0.0.1:<REMOTE_API_PORT> <SSH_USER>@<VM_HOST_DEI>
+pnpm electron -- --apiHost=10.17.0.187 --apiPort=3000
 ```
 
-Keep the tunnel open. In a second terminal, from the project directory, start
-Electron with the local end of the tunnel:
+The host can also be supplied through `API_HOST`; `--apiHost` takes precedence.
+If neither is set, Electron connects to `127.0.0.1`. The port accepts
+`API_PORT` or `--apiPort`, with the command-line argument taking precedence
+and `6000` as its default. For compatibility, `STEAM_RADAR_API_PORT` is also
+accepted between `--apiPort` and `API_PORT` in the port precedence order.
 
-```sh
-pnpm electron -- --apiPort=3000
-```
-
-If the VM API listens on port `6000`, the tunnel command becomes
-`ssh -N -L 3000:127.0.0.1:6000 <SSH_USER>@<VM_HOST_DEI>`. Alternatively, set
-`API_PORT` or `STEAM_RADAR_API_PORT` to the **local tunnel port** before running
-`pnpm electron`. The `--apiPort` argument takes precedence.
-
-The browser fallback currently accepts only a local API URL as well. A direct
-remote URL configuration is not supported by the current client; use the SSH
-tunnel above unless remote-host support is implemented later.
+The VM endpoint is available only from the department network/VPN. Electron
+uses the native HTTP request in its main process; the browser fallback remains
+configured for a local API.
 
 ## Run MongoDB, seed data, and the API locally
 
@@ -83,17 +72,20 @@ MONGODB_URI="mongodb://127.0.0.1:27017" PORT=3000 pnpm start
 
 ### Terminal 3: Electron
 
-With the default API port:
+For the local server using its default host (`127.0.0.1`) and API port (`6000`):
 
 ```sh
 pnpm electron
 ```
 
-With the API running on port `3000`:
+For a local API running on port `3000`:
 
 ```sh
 pnpm electron -- --apiPort=3000
 ```
+
+To connect directly to the live department VM instead, use the command in
+[Run Electron with the department VM API](#run-electron-with-the-department-vm-api).
 
 ### Search and watchlist controls
 
@@ -107,17 +99,14 @@ pnpm electron -- --apiPort=3000
 
 ## Live API on the department VM
 
-**Pending department network details:** replace the placeholder after the
-VM host and port are confirmed.
-
 | Item | Value |
 | --- | --- |
-| API base URL | `http://<VM_HOST_DEI>:<REMOTE_API_PORT>` (pending confirmation) |
-| Example search | `http://<VM_HOST_DEI>:<REMOTE_API_PORT>/api/games/search?title=Hades` |
-| Electron connection | SSH tunnel to local port `3000`, then `pnpm electron -- --apiPort=3000` |
+| API base URL | `http://10.17.0.187:3000` (department network/VPN) |
+| Example search | `http://10.17.0.187:3000/api/games/search?title=Hades` |
+| Electron connection | `pnpm electron -- --apiHost=10.17.0.187 --apiPort=3000` |
 
-The API base path is `/api`. The actual deployment may use a different scheme
-or a reverse-proxy path; update these placeholders with the final URL.
+The API base path is `/api`. The endpoint is plain HTTP and is intended to be
+used from the department network/VPN.
 
 ## API endpoints
 

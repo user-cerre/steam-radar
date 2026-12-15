@@ -26,7 +26,37 @@ function getApiPort() {
     return port
 }
 
+function getApiHost() {
+    const hostArgument = process.argv.find(argument => argument.startsWith('--apiHost='))
+    const value = hostArgument
+        ? hostArgument.slice('--apiHost='.length)
+        : process.env.API_HOST ?? '127.0.0.1'
+
+    let url
+    try {
+        url = new URL(`http://${value}`)
+    } catch {
+        throw new Error('The API host must be a valid hostname or IP address.')
+    }
+
+    if (
+        !value ||
+        url.host.toLowerCase() !== value.toLowerCase() ||
+        url.username ||
+        url.password ||
+        url.port ||
+        url.pathname !== '/' ||
+        url.search ||
+        url.hash
+    ) {
+        throw new Error('The API host must be a hostname or IP address without a port or path.')
+    }
+
+    return url.hostname
+}
+
 const apiPort = getApiPort()
+const apiHost = getApiHost()
 let mainWindow
 
 function isDigitsOnly(value) {
@@ -60,7 +90,7 @@ function requestApi(route, method, body) {
         let responseBytes = 0
         let responseTooLarge = false
         const request = http.request({
-            hostname: '127.0.0.1',
+            hostname: apiHost,
             port: apiPort,
             path: `/api${route}`,
             method,
@@ -81,7 +111,7 @@ function requestApi(route, method, body) {
             })
             response.on('error', () => {
                 if (!responseTooLarge) {
-                    reject(new Error('The Steam Radar response was interrupted.'))
+                    reject(new Error(`The Steam Radar response from ${apiHost}:${apiPort} was interrupted.`))
                 }
             })
             response.on('end', () => resolve({ status: response.statusCode, text }))
@@ -89,9 +119,9 @@ function requestApi(route, method, body) {
         request.on('error', error => {
             if (responseTooLarge) return
             if (error.cause?.name === 'TimeoutError') {
-                reject(new Error('The Steam Radar server took too long to respond.'))
+                reject(new Error(`The Steam Radar server at ${apiHost}:${apiPort} took too long to respond.`))
             } else {
-                reject(new Error(`Unable to reach the Steam Radar server on port ${apiPort}.`))
+                reject(new Error(`Unable to reach the Steam Radar server at ${apiHost}:${apiPort}.`))
             }
         })
         request.end(body)
