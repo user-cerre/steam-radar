@@ -24,7 +24,6 @@ export function renderGames(games, container, { watchlistOnly = false, pending }
     games.forEach((game) => {
         const card = document.createElement('article')
         card.className = 'game-card'
-        if (game.steamAppID) card.dataset.steamAppid = game.steamAppID
 
         const id = String(game.steamAppID ?? '').trim()
         const thumbnail = getThumbnail(game.thumb)

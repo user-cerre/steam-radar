@@ -8,12 +8,18 @@ temporary external-service failures do not stop the local API.
 
 ## Application screenshot
 
-Save a screenshot of the running application at
-`docs/images/steam-radar-running.png` (create the directories if needed).
-There is no screenshot in the repository yet; add the image at that path for
-the reference below to display.
+The screenshot below shows the Electron app displaying live search results.
 
-![Steam Radar running in Electron](docs/images/steam-radar-running.png)
+![Steam Radar Electron app showing game search results](docs/images/steam-radar-running.png)
+
+## Install dependencies
+
+From the project directory, install the dependencies before running the app or
+server:
+
+```sh
+pnpm install
+```
 
 ## Run Electron with the department VM API
 
@@ -21,14 +27,17 @@ The live API is deployed at `http://10.17.0.187:3000` and is reachable from the
 department network or VPN. Start Electron from the project directory:
 
 ```sh
-pnpm electron -- --apiHost=10.17.0.187 --apiPort=3000
+pnpm electron:live
 ```
 
-The host can also be supplied through `API_HOST`; `--apiHost` takes precedence.
-If neither is set, Electron connects to `127.0.0.1`. The port accepts
-`API_PORT` or `--apiPort`, with the command-line argument taking precedence
-and `6000` as its default. For compatibility, `STEAM_RADAR_API_PORT` is also
-accepted between `--apiPort` and `API_PORT` in the port precedence order.
+This script is equivalent to
+`pnpm electron -- --apiHost=10.17.0.187 --apiPort=3000`. To use another host or
+port, pass `--apiHost` and `--apiPort` explicitly. The host can also be supplied
+through `API_HOST`; `--apiHost` takes precedence. If neither is set, Electron
+connects to `127.0.0.1`. The port accepts `API_PORT` or `--apiPort`, with the
+command-line argument taking precedence and `6000` as its default. For
+compatibility, `STEAM_RADAR_API_PORT` is also accepted between `--apiPort` and
+`API_PORT` in the port precedence order.
 
 The VM endpoint is available only from the department network/VPN. Electron
 uses the native HTTP request in its main process; the browser fallback remains
@@ -101,9 +110,9 @@ To connect directly to the live department VM instead, use the command in
 
 | Item | Value |
 | --- | --- |
-| API base URL | `http://10.17.0.187:3000` (department network/VPN) |
-| Example search | `http://10.17.0.187:3000/api/games/search?title=Hades` |
-| Electron connection | `pnpm electron -- --apiHost=10.17.0.187 --apiPort=3000` |
+| API base URL | [http://10.17.0.187:3000](http://10.17.0.187:3000) (department network/VPN) |
+| Example search | [Search for Hades](http://10.17.0.187:3000/api/games/search?title=Hades) |
+| Electron connection | `pnpm electron:live` |
 
 The API base path is `/api`. The endpoint is plain HTTP and is intended to be
 used from the department network/VPN.

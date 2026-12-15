@@ -6,7 +6,8 @@
 	"scripts": {
 		"start": "node server/server.js",
 		"seed": "node server/seed.js",
-		"electron": "electron ."
+		"electron": "electron .",
+		"electron:live": "electron . -- --apiHost=10.17.0.187 --apiPort=3000"
 	},
 	"dependencies": {
 		"electron": "^35.0.0",

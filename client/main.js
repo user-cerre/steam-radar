@@ -40,7 +40,6 @@ function getApiHost() {
     }
 
     if (
-        !value ||
         url.host.toLowerCase() !== value.toLowerCase() ||
         url.username ||
         url.password ||

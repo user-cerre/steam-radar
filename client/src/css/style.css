@@ -5,16 +5,12 @@
     text-rendering: optimizeLegibility;
 
     --color-background: #0b1622;
-    --color-surface: #102030;
-    --color-surface-raised: #152b3e;
     --color-border: #29445a;
     --color-text: #f3f7fc;
     --color-muted: #9eacc0;
     --color-subtle: #718198;
     --color-accent: #19b5fe;
     --color-accent-strong: #1099dc;
-    --color-success: #62d6a5;
-    --color-warning: #f3c66e;
     --content-width: 1220px;
 }
 
@@ -153,8 +149,7 @@ h1 span {
     gap: 8px;
 }
 
-.filter-field label,
-.filter-label {
+.filter-field label {
     color: var(--color-muted);
     font-size: 0.76rem;
     font-weight: 700;
@@ -565,10 +560,6 @@ h2 {
     #games-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 14px;
-    }
-
-    .game-card {
-        padding: 0;
     }
 
     .game-card img {

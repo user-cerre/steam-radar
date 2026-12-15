@@ -1,30 +1,6 @@
 function resolveApiBaseUrl() {
-    const configuredBase = globalThis.STEAM_RADAR_API_BASE_URL
-    if (configuredBase) {
-        let url
-        try {
-            url = new URL(configuredBase)
-        } catch {
-            throw new Error('STEAM_RADAR_API_BASE_URL must be a valid local HTTP URL.')
-        }
-
-        if (
-            url.protocol !== 'http:' ||
-            !['127.0.0.1', 'localhost'].includes(url.hostname) ||
-            url.username ||
-            url.password ||
-            url.search ||
-            url.hash
-        ) {
-            throw new Error('STEAM_RADAR_API_BASE_URL must point to a local HTTP server.')
-        }
-
-        const path = url.pathname.replace(/\/+$/, '')
-        return `${url.origin}${path.endsWith('/api') ? path : `${path}/api`}`
-    }
-
     const queryPort = new URLSearchParams(globalThis.location?.search || '').get('apiPort')
-    const configuredPort = globalThis.STEAM_RADAR_API_PORT ?? queryPort ?? 6000
+    const configuredPort = queryPort ?? 6000
     const port = Number(configuredPort)
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error('The local API port must be an integer between 1 and 65535.')
@@ -33,7 +9,7 @@ function resolveApiBaseUrl() {
     return `http://127.0.0.1:${port}/api`
 }
 
-export const API_BASE_URL = resolveApiBaseUrl()
+const API_BASE_URL = resolveApiBaseUrl()
 
 async function requestJson(path, options) {
     let status

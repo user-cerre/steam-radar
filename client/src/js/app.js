@@ -15,18 +15,14 @@ function render() {
 
 function filterByTier(games, tier) {
     if (!tier) return games
-    const tiers = ['native', 'platinum', 'gold', 'silver', 'bronze', 'borked']
+    const tiers = ['native', 'platinum', 'gold', 'silver', 'bronze']
     const minimumRank = tiers.indexOf(tier)
 
     return games.filter((game) => {
         const actualTier = game.protonDB?.tier
         if (!actualTier) return false
         const actualRank = tiers.indexOf(actualTier)
-        return actualTier === tier || (
-            minimumRank >= 0 &&
-            actualRank >= 0 &&
-            actualRank <= minimumRank
-        )
+        return minimumRank >= 0 && actualRank >= 0 && actualRank <= minimumRank
     })
 }
 
@@ -127,7 +123,11 @@ gamesGrid.addEventListener('click', async (event) => {
         if (appliedFilters.watchlistOnly && !isFollowing) {
             visibleGames = visibleGames.filter(item => !matches(item))
         } else {
-            visibleGames = visibleGames.map(item => matches(item) ? { ...item, inWatchlist: isFollowing } : item)
+            for (const item of visibleGames) {
+                if (matches(item)) {
+                    item.inWatchlist = isFollowing
+                }
+            }
         }
         status.textContent = isFollowing ? 'Game added to your watchlist.' : 'Game removed from your watchlist.'
     }
