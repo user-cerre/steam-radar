@@ -15,10 +15,12 @@ function render() {
 
 function filterByTier(games, tier) {
     if (!tier) return games
+    // The tier list is ordered from best to worst, so a selected rank includes better ranks.
     const tiers = ['native', 'platinum', 'gold', 'silver', 'bronze']
     const minimumRank = tiers.indexOf(tier)
 
     return games.filter((game) => {
+        // Some games have no ProtonDB report, so they cannot match a specific tier.
         const actualTier = game.protonDB?.tier
         if (!actualTier) return false
         const actualRank = tiers.indexOf(actualTier)
@@ -37,6 +39,7 @@ function readFilters() {
 }
 
 async function loadGames(query = readFilters()) {
+    // Ignore results from earlier requests if the user has since changed the filters.
     const current = ++generation
     appliedFilters = query
     const { title, maxPrice, tier, watchlistOnly } = query
@@ -50,13 +53,20 @@ async function loadGames(query = readFilters()) {
 
     status.textContent = 'Searching games and loading compatibility data…'
     try {
+        // Both branches return games and warnings so the status handling below is shared.
         const result = watchlistOnly
             ? { games: await getWatchlist({ title, maxPrice, linuxTier: tier }), warnings: {} }
             : await searchGames({ title, maxPrice })
         if (generation !== current) return
-        visibleGames = watchlistOnly
-            ? result.games.map((game) => ({ ...game, inWatchlist: true }))
-            : filterByTier(result.games, tier)
+        if (watchlistOnly) {
+            visibleGames = result.games
+            // Mark these results so the renderer shows the correct watchlist action.
+            for (const game of visibleGames) {
+                game.inWatchlist = true
+            }
+        } else {
+            visibleGames = filterByTier(result.games, tier)
+        }
 
         render()
 
@@ -114,6 +124,7 @@ gamesGrid.addEventListener('click', async (event) => {
     }
 
     if (succeeded && generation !== current) {
+        // The displayed results changed during the save; reload using the current filters.
         await loadGames(appliedFilters)
         return
     }

@@ -2,7 +2,7 @@ const http = require('http')
 const https = require('https')
 const { MongoClient, ObjectId, Decimal128 } = require('mongodb')
 
-// PORT is the HTTP API port; MongoDB connects separately via MONGO_URI (default port 27017).
+// PORT is the HTTP API port; MongoDB connects separately through MONGODB_URI.
 const DEFAULT_HTTP_PORT = 6000
 const PORT = process.env.PORT === undefined ? DEFAULT_HTTP_PORT : Number(process.env.PORT)
 const MONGO_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017'
@@ -18,12 +18,13 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535')
 }
 
+// Reuse one MongoDB client for the lifetime of the server process.
 const mongoClient = new MongoClient(MONGO_URI)
 let watchlist
 
-function sendJson(res, status, payload) {
-    res.writeHead(status, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify(payload))
+function sendJson(response, status, payload) {
+    response.writeHead(status, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify(payload))
 }
 
 function getExternalJson(url) {
@@ -31,6 +32,7 @@ function getExternalJson(url) {
         const request = https.get(url, {
             headers: {
                 Accept: 'application/json',
+                // Identifies this app to the external APIs.
                 'User-Agent': 'Steam-Radar/1.0 (+https://github.com/user-cerre/gamer-vault-hub)'
             }
         }, (response) => {
@@ -120,12 +122,14 @@ async function getProtonData(steamAppID) {
         return {
             protonDB: {
                 tier,
+                // ProtonDB may omit the report count; don't send an undefined field.
                 ...(total === undefined ? {} : { total }),
                 checkedAt: new Date().toISOString()
             },
             unavailable: false
         }
     } catch (error) {
+        // A 404 means this game has no report; other failures indicate temporary unavailability.
         if (error.statusCode === 404) return { protonDB: null, unavailable: false }
         return { protonDB: null, unavailable: true }
     }
@@ -188,6 +192,7 @@ async function searchCatalog(params) {
         games.forEach((game) => { game.inWatchlist = savedIDs.has(game.steamAppID) })
     }
 
+    // Query a few ProtonDB entries at a time instead of starting every request together.
     const protonResults = []
     for (let index = 0; index < games.length; index += PROTONDB_CONCURRENCY) {
         const batch = games.slice(index, index + PROTONDB_CONCURRENCY)
@@ -199,6 +204,7 @@ async function searchCatalog(params) {
     games = games.map((game, index) => {
         const result = protonResults[index]
         protonDBUnavailable ||= result.unavailable
+        // Copy each catalog result and add its ProtonDB response without changing the original.
         return { ...game, protonDB: result.protonDB }
     })
 
@@ -212,34 +218,37 @@ async function searchCatalog(params) {
 
 function serialize(value) {
     if (value == null) return value
+    // BSON values are not directly JSON-compatible, so convert them before sending responses.
     if (value._bsontype === 'Decimal128') return value.toString()
     if (value instanceof ObjectId) return value.toHexString()
     if (Array.isArray(value)) return value.map(serialize)
     if (typeof value === 'object') {
+        // Nested documents may contain BSON values too, so serialize each property recursively.
         return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, serialize(item)]))
     }
     return value
 }
 
-function readJson(req) {
+function readJson(request) {
     return new Promise((resolve, reject) => {
         let body = ''
         let settled = false
 
-        req.on('data', (chunk) => {
+        request.on('data', (chunk) => {
             if (settled) return
 
+            // HTTP streams can deliver a request body in multiple chunks.
             body += chunk
             if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
                 settled = true
                 const error = new Error('Request body is too large')
                 error.statusCode = 413
                 reject(error)
-                req.resume()
+                request.resume()
             }
         })
 
-        req.on('end', () => {
+        request.on('end', () => {
             if (settled) return
             if (!body) return resolve({})
 
@@ -258,11 +267,13 @@ function readJson(req) {
             }
         })
 
-        req.on('error', reject)
+        request.on('error', reject)
     })
 }
 
 function getPrice(game) {
+    // ?? tries the next field only for null/missing values, preserving a valid zero price.
+    // The alternatives also allow older saved price shapes to keep working.
     const price = game.steamPrice ?? game.price
     const candidate = price && typeof price === 'object'
         ? (price.amount ?? price.final ?? price.value)
@@ -278,6 +289,7 @@ function getPrice(game) {
 }
 
 function getTier(game) {
+    // Read both the current schema and older stored field names.
     const proton = game.protonDB ?? game.protondb
     if (typeof proton === 'string') return proton.toLowerCase()
     return String(proton?.tier ?? proton?.rating ?? '').toLowerCase()
@@ -288,6 +300,7 @@ function matchesTier(game, requestedTier) {
 
     const tier = getTier(game)
     const requested = requestedTier.toLowerCase()
+    // The API's tier order runs from best to worst; lower indexes mean better compatibility.
     const order = ['native', 'platinum', 'gold', 'silver', 'bronze', 'borked', 'unknown']
 
     if (requested === 'linux' || requested === 'native') {
@@ -316,13 +329,6 @@ function validateFilters(params) {
             throw error
         }
     }
-
-    const watchlistOnly = params.get('watchlistOnly')
-    if (watchlistOnly !== null && !['true', 'false'].includes(watchlistOnly.toLowerCase())) {
-        const error = new Error('watchlistOnly must be true or false')
-        error.statusCode = 400
-        throw error
-    }
 }
 
 function matchesFilters(game, params) {
@@ -346,6 +352,7 @@ function normalizePrice(body) {
     const steamPrice = body.steamPrice
     if (!steamPrice || typeof steamPrice !== 'object' || Array.isArray(steamPrice)) return
 
+    // Validate optional dates only when the caller supplied them.
     if (Object.prototype.hasOwnProperty.call(steamPrice, 'checkedAt')) {
         const checkedAt = new Date(steamPrice.checkedAt)
         if (steamPrice.checkedAt == null || !Number.isFinite(checkedAt.getTime())) {
@@ -356,6 +363,7 @@ function normalizePrice(body) {
         steamPrice.checkedAt = checkedAt
     }
 
+    // A partial price object may contain metadata without a numeric amount.
     if (!Object.prototype.hasOwnProperty.call(steamPrice, 'amount')) return
 
     const amount = steamPrice.amount
@@ -429,6 +437,7 @@ function flattenFields(value, prefix = '', fields = {}) {
 
         const path = prefix ? `${prefix}.${key}` : key
 
+        // MongoDB dot paths update nested values without replacing their whole parent object.
         if (
             item &&
             typeof item === 'object' &&
@@ -446,45 +455,45 @@ function flattenFields(value, prefix = '', fields = {}) {
     return fields
 }
 
-async function handleRequest(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+async function handleRequest(request, response) {
+    response.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*')
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
 
-    if (req.method === 'OPTIONS') {
-        res.writeHead(204)
-        return res.end()
+    if (request.method === 'OPTIONS') {
+        response.writeHead(204)
+        return response.end()
     }
 
     let url
     try {
-        url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
+        url = new URL(request.url, `http://${request.headers.host || 'localhost'}`)
     } catch {
-        return sendJson(res, 400, { error: 'Invalid request URL' })
+        return sendJson(response, 400, { error: 'Invalid request URL' })
     }
 
     const path = url.pathname.replace(/\/$/, '') || '/'
 
     try {
-        if (path === '/api/games/search' && req.method === 'GET') {
+        if (path === '/api/games/search' && request.method === 'GET') {
             const result = await searchCatalog(url.searchParams)
-            return sendJson(res, 200, result)
+            return sendJson(response, 200, result)
         }
 
-        if (path === '/api/watchlist' && req.method === 'GET') {
+        if (path === '/api/watchlist' && request.method === 'GET') {
             validateFilters(url.searchParams)
 
             const games = await watchlist.find({}).toArray()
             const filtered = games.filter((game) => matchesFilters(game, url.searchParams))
-            return sendJson(res, 200, filtered.map(serialize))
+            return sendJson(response, 200, filtered.map(serialize))
         }
 
-        if (path === '/api/watchlist' && ['POST', 'PUT'].includes(req.method)) {
-            const body = await readJson(req)
+        if (path === '/api/watchlist' && ['POST', 'PUT'].includes(request.method)) {
+            const body = await readJson(request)
             const appId = body.steamAppID ?? body.steamAppId
 
             if (appId === undefined || appId === null || String(appId).trim() === '') {
-                return sendJson(res, 400, { error: 'steamAppID is required' })
+                return sendJson(response, 400, { error: 'steamAppID is required' })
             }
 
             const steamAppID = String(appId).trim()
@@ -513,39 +522,40 @@ async function handleRequest(req, res) {
             )
 
             const saved = await watchlist.findOne({ steamAppID })
-            return sendJson(res, 200, serialize(saved))
+            return sendJson(response, 200, serialize(saved))
         }
 
         const deleteMatch = path.match(/^\/api\/watchlist\/([^/]+)$/)
-        if (deleteMatch && req.method === 'DELETE') {
+        if (deleteMatch && request.method === 'DELETE') {
             let identifier
             try {
                 identifier = decodeURIComponent(deleteMatch[1])
             } catch {
-                return sendJson(res, 400, { error: 'Invalid identifier' })
+                return sendJson(response, 400, { error: 'Invalid identifier' })
             }
 
             let result = await watchlist.deleteOne({ steamAppID: identifier })
 
+            // Older records may use MongoDB's generated _id instead of a Steam app ID.
             if (!result.deletedCount && ObjectId.isValid(identifier)) {
                 result = await watchlist.deleteOne({ _id: new ObjectId(identifier) })
             }
 
             if (!result.deletedCount) {
-                return sendJson(res, 404, { error: 'Game not found in watchlist' })
+                return sendJson(response, 404, { error: 'Game not found in watchlist' })
             }
 
-            return sendJson(res, 200, { success: true })
+            return sendJson(response, 200, { success: true })
         }
 
-        return sendJson(res, 404, { error: 'Route not found' })
+        return sendJson(response, 404, { error: 'Route not found' })
     } catch (error) {
-        if (res.headersSent || res.destroyed) return
+        if (response.headersSent || response.destroyed) return
 
         const status = error.statusCode || (error instanceof SyntaxError ? 400 : 500)
         if (status >= 500) console.error('Request failed:', error)
 
-        return sendJson(res, status, {
+        return sendJson(response, status, {
             error: status >= 500 ? 'Internal server error' : error.message
         })
     }
@@ -556,10 +566,10 @@ async function start() {
     watchlist = mongoClient.db(DB_NAME).collection(COLLECTION_NAME)
     await watchlist.createIndex({ steamAppID: 1 }, { unique: true })
 
-    const server = http.createServer((req, res) => {
-        handleRequest(req, res).catch((error) => {
+    const server = http.createServer((request, response) => {
+        handleRequest(request, response).catch((error) => {
             console.error('Unexpected request error:', error)
-            if (!res.headersSent) sendJson(res, 500, { error: 'Internal server error' })
+            if (!response.headersSent) sendJson(response, 500, { error: 'Internal server error' })
         })
     })
 

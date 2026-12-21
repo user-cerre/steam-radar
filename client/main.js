@@ -1,11 +1,12 @@
 const { app, BrowserWindow, ipcMain } = require('electron')
-const http = require('node:http')
-const path = require('node:path')
+const http = require('http')
+const path = require('path')
 
 const API_REQUEST_TIMEOUT_MS = 60000
 const MAX_API_RESPONSE_BYTES = 10 * 1024 * 1024
 
 function getApiPort() {
+    // Priority: command-line option, environment variable, then the local default.
     const portArgument = process.argv.find(argument => argument.startsWith('--apiPort='))
     let value = process.env.STEAM_RADAR_API_PORT ?? process.env.API_PORT ?? '6000'
     if (portArgument) value = portArgument.slice('--apiPort='.length)
@@ -28,6 +29,7 @@ function getApiPort() {
 
 function getApiHost() {
     const hostArgument = process.argv.find(argument => argument.startsWith('--apiHost='))
+    // The command-line host overrides API_HOST; otherwise use localhost for development.
     const value = hostArgument
         ? hostArgument.slice('--apiHost='.length)
         : process.env.API_HOST ?? '127.0.0.1'
@@ -39,6 +41,7 @@ function getApiHost() {
         throw new Error('The API host must be a valid hostname or IP address.')
     }
 
+    // Reject URL components here: this setting should contain only a hostname or IP.
     if (
         url.host.toLowerCase() !== value.toLowerCase() ||
         url.username ||
@@ -67,6 +70,7 @@ function isDigitsOnly(value) {
 }
 
 function isAllowedRoute(method, route) {
+    // The renderer may call only these API routes through the privileged main process.
     if (typeof route !== 'string') return false
     if (route.includes('#') || route.includes('\r') || route.includes('\n')) return false
 
@@ -83,7 +87,7 @@ function isAllowedRoute(method, route) {
     return isDigitsOnly(route.substring(watchlistPath.length))
 }
 
-// Fetch blocks port 6000, so we use Node's HTTP client for the local server.
+// The main process makes the HTTP request so the renderer does not need Node.js access.
 function requestApi(route, method, body) {
     return new Promise((resolve, reject) => {
         let responseBytes = 0
@@ -99,6 +103,7 @@ function requestApi(route, method, body) {
             response.setEncoding('utf8')
             let text = ''
             response.on('data', chunk => {
+                // Stop reading an unexpectedly large response to limit memory use.
                 responseBytes += Buffer.byteLength(chunk)
                 if (responseBytes > MAX_API_RESPONSE_BYTES) {
                     responseTooLarge = true
@@ -127,6 +132,7 @@ function requestApi(route, method, body) {
     })
 }
 
+// IPC carries the renderer's API request across Electron's process boundary.
 ipcMain.handle('steam-radar:api', (event, route, method, body) => {
     if (!mainWindow || event.senderFrame !== mainWindow.webContents.mainFrame) {
         throw new Error('Invalid API caller.')
@@ -170,5 +176,6 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
+    // macOS (Darwin) conventionally keeps the app open after its last window closes.
     if (process.platform !== 'darwin') app.quit()
 })

@@ -1,5 +1,6 @@
 function resolveApiBaseUrl() {
     const queryPort = new URLSearchParams(globalThis.location?.search || '').get('apiPort')
+    // Use the default local API port unless the URL specifies another one.
     const configuredPort = queryPort ?? 6000
     const port = Number(configuredPort)
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -15,6 +16,7 @@ async function requestJson(path, options) {
     let status
     let text
     if (globalThis.steamRadar) {
+        // The bridge returns { status, text }; unpack both values for common response handling.
         ({ status, text } = await globalThis.steamRadar.request(path, options?.method ?? 'GET', options?.body))
     } else {
         const response = await fetch(`${API_BASE_URL}${path}`, options)
@@ -48,11 +50,13 @@ export async function getWatchlist({ title, maxPrice, linuxTier } = {}) {
     if (maxPrice !== undefined && maxPrice !== '') params.set('maxPrice', maxPrice)
     if (linuxTier) params.set('linuxTier', linuxTier)
     const query = params.toString()
+    // No query means the API returns the full watchlist.
     return requestJson(`/watchlist${query ? `?${query}` : ''}`)
 }
 
 export async function saveToWatchlist(game) {
     return requestJson('/watchlist', {
+        // POST sends the selected game's data to be inserted or updated.
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -72,6 +76,7 @@ export async function removeFromWatchlist(steamAppID) {
     }
 
     return requestJson(`/watchlist/${encodeURIComponent(String(steamAppID).trim())}`, {
+        // DELETE identifies the game in the URL, so no request body is needed.
         method: 'DELETE'
     })
 }
