@@ -103,6 +103,9 @@ To connect directly to the live department VM instead, use the command in
 - **Follow** adds a result to MongoDB. **Following** can be clicked to stop
   following it; in **Watchlist only**, the action is **Unfollow** and removes
   the card from the current list.
+- Watchlist prices from Steam are refreshed through CheapShark when they are
+  older than 15 minutes. Only games with a numeric CheapShark game ID can be
+  refreshed.
 - Click a game cover with a Steam App ID to open its Steam store page. Electron
   first tries the installed Steam client and falls back to the web page if the
   Steam protocol cannot be opened.
@@ -206,7 +209,7 @@ are JSON except the `OPTIONS` preflight response. Error responses use an
 | Method and path | Parameters / body | Function |
 | --- | --- | --- |
 | `GET /api/games/search` | Query: required `title` (1–120 characters); optional `maxPrice` (non-negative number). | Searches the CheapShark catalog, adds available ProtonDB summaries, and marks games already in the watchlist. Returns `{ games, warnings }`. |
-| `GET /api/watchlist` | Optional query: `title`, `maxPrice`, `linuxTier`. | Returns saved games matching the supplied filters. |
+| `GET /api/watchlist` | Optional query: `title`, `maxPrice`, `linuxTier`. | Refreshes eligible Steam prices through CheapShark when the cached value is older than 15 minutes, then returns saved games matching the supplied filters. |
 | `POST /api/watchlist` | JSON: `steamAppID` (required), plus optional `cheapSharkGameID`, `title`, `thumb`, `steamPrice`, and `protonDB`. | Inserts or updates a watchlist entry (upsert). |
 | `PUT /api/watchlist` | Same JSON body as `POST`. | Inserts or updates a watchlist entry (upsert). |
 | `DELETE /api/watchlist/:id` | Path `id`: the game's Steam App ID. No body. | Deletes the matching watchlist entry. |
