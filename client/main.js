@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const http = require('http')
 const path = require('path')
 
@@ -161,7 +161,12 @@ function createWindow() {
     })
     mainWindow.removeMenu()
     mainWindow.webContents.on('will-navigate', event => event.preventDefault())
-    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+        if (/^https:\/\/store\.steampowered\.com\/app\/\d+\/$/.test(url)) {
+            shell.openExternal(url).catch(console.error)
+        }
+        return { action: 'deny' }
+    })
     mainWindow.on('closed', () => {
         mainWindow = null
     })

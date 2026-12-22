@@ -32,14 +32,23 @@ export function renderGames(games, container, { watchlistOnly = false, pending }
             : ''
         if (thumbnail || cover) {
             const image = document.createElement('img')
-            image.alt = ''
+            image.alt = cover ? `View ${game.title || 'game'} on Steam` : ''
             image.loading = 'lazy'
             image.addEventListener('error', () => {
                 if (cover && image.src !== cover) image.src = cover
-                else image.remove()
+                else (image.closest('a') || image).remove()
             })
             image.src = thumbnail || cover
-            card.appendChild(image)
+            if (cover) {
+                const link = document.createElement('a')
+                link.href = `https://store.steampowered.com/app/${id}/`
+                link.target = '_blank'
+                link.rel = 'noopener noreferrer'
+                link.appendChild(image)
+                card.appendChild(link)
+            } else {
+                card.appendChild(image)
+            }
         }
 
         const content = document.createElement('div')
