@@ -103,6 +103,9 @@ To connect directly to the live department VM instead, use the command in
 - **Follow** adds a result to MongoDB. **Following** can be clicked to stop
   following it; in **Watchlist only**, the action is **Unfollow** and removes
   the card from the current list.
+- Click a game cover with a Steam App ID to open its Steam store page. Electron
+  first tries the installed Steam client and falls back to the web page if the
+  Steam protocol cannot be opened.
 - A result can have a missing price or ProtonDB tier; the UI displays
   “Price: No data” or “ProtonDB: No data”.
 
@@ -116,6 +119,83 @@ To connect directly to the live department VM instead, use the command in
 
 The API base path is `/api`. The endpoint is plain HTTP and is intended to be
 used from the department network/VPN.
+
+## Deploy or update the API on the department VM
+
+The VM runs MongoDB and the Node.js API; Electron runs on your computer and
+connects to the API over the department network or VPN. Keep the long-running
+processes in separate `screen` sessions so they continue after disconnecting
+from SSH.
+
+### First deployment
+
+Connect to the VM and clone the repository. Replace `<vm-host>` and
+`<repository-url>` with the connection details supplied for your group:
+
+```sh
+ssh admin@<vm-host>
+```
+
+After logging in to the VM, clone the repository. Replace
+`<repository-url>` with your repository's clone URL:
+
+```sh
+git clone <repository-url> ~/steam-radar
+```
+
+Start MongoDB in its own session. If MongoDB is already managed by the VM,
+skip this step:
+
+```sh
+mkdir -p ~/mongodb-data
+screen -S mongo
+mongod --port 27017 --dbpath ~/mongodb-data
+```
+
+Detach from the MongoDB session with **Ctrl+A**, then **D**. Start the API in a
+second session, initialize the demo data once, then leave the server running:
+
+```sh
+screen -S api
+cd ~/steam-radar
+pnpm install --frozen-lockfile
+MONGODB_URI="mongodb://127.0.0.1:27017" pnpm seed
+MONGODB_URI="mongodb://127.0.0.1:27017" PORT=3000 pnpm start
+```
+
+Detach with **Ctrl+A**, then **D**. Check the API from the VM:
+
+```sh
+curl -sS -o /dev/null -w 'HTTP %{http_code}\n' \
+  http://127.0.0.1:3000/api/watchlist
+```
+
+The expected response is `HTTP 200`. On your computer, connect to the
+department network or VPN and run `pnpm electron:live`.
+
+### Update an existing deployment
+
+Do not start a second API on port `3000`. Reattach to the running API session
+and stop the current server with **Ctrl+C**:
+
+```sh
+screen -r api
+```
+
+At the shell prompt inside that session, update the checkout and restart the
+server:
+
+```sh
+cd ~/steam-radar
+git fetch origin
+git switch main
+git pull --ff-only origin main
+pnpm install --frozen-lockfile
+MONGODB_URI="mongodb://127.0.0.1:27017" PORT=3000 pnpm start
+```
+
+Detach again with **Ctrl+A**, then **D**. Do not rerun `pnpm seed` during
+updates; it is for initializing the demo records, not restarting the API.
 
 ## API endpoints
 
