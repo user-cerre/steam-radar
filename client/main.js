@@ -163,8 +163,13 @@ function createWindow() {
     mainWindow.webContents.on('will-navigate', event => event.preventDefault())
     // Open only allowlisted Steam game pages externally and block other popups.
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        if (/^https:\/\/store\.steampowered\.com\/app\/\d+\/$/.test(url)) {
-            shell.openExternal(url).catch(console.error)
+        const steamStoreMatch = url.match(/^https:\/\/store\.steampowered\.com\/app\/(\d+)\/$/)
+        if (steamStoreMatch) {
+            const steamUrl = `steam://store/${steamStoreMatch[1]}`
+            shell.openExternal(steamUrl).catch((error) => {
+                console.error('Unable to open the Steam client:', error)
+                shell.openExternal(url).catch(console.error)
+            })
         }
         return { action: 'deny' }
     })
