@@ -13,6 +13,7 @@ const MAX_EXTERNAL_RESPONSE_BYTES = 1024 * 1024
 const EXTERNAL_TIMEOUT_MS = 8000
 const MAX_SEARCH_RESULTS = 20
 const PROTONDB_CONCURRENCY = 4
+const PRICE_REFRESH_CONCURRENCY = 4
 
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
     throw new Error('PORT must be an integer between 1 and 65535')
@@ -33,7 +34,7 @@ function getExternalJson(url) {
             headers: {
                 Accept: 'application/json',
                 // Identifies this app to the external APIs.
-                'User-Agent': 'Steam-Radar/1.0 (+https://github.com/user-cerre/gamer-vault-hub)'
+                'User-Agent': 'Steam-Radar/1.0 (+https://github.com/user-cerre/steam-radar)'
             }
         }, (response) => {
             let body = ''
@@ -455,6 +456,46 @@ function flattenFields(value, prefix = '', fields = {}) {
     return fields
 }
 
+async function refreshSteamPrice(game) {
+    if (!/^\d+$/.test(String(game.cheapSharkGameID || ''))) return
+
+    const checkedAt = new Date(game.steamPrice?.checkedAt ?? 0)
+    const elapsed = Date.now() - checkedAt.getTime()
+    if (
+        game.steamPrice?.source === 'steam' &&
+        elapsed >= 0 &&
+        elapsed < 15 * 60 * 1000
+    ) {
+        return
+    }
+
+    try {
+        const catalogUrl = new URL('https://www.cheapshark.com/api/1.0/games')
+        catalogUrl.searchParams.set('id', game.cheapSharkGameID)
+
+        const catalogGame = await getExternalJson(catalogUrl)
+        const steamDeal = catalogGame.deals?.find((deal) => String(deal.storeID) === '1')
+        if (steamDeal?.price == null) return
+
+        const price = Number(steamDeal.price)
+        if (!Number.isFinite(price) || price < 0) return
+
+        game.steamPrice = {
+            amount: Decimal128.fromString(price.toFixed(2)),
+            currency: 'USD',
+            checkedAt: new Date(),
+            source: 'steam'
+        }
+
+        await watchlist.updateOne(
+            { _id: game._id },
+            { $set: { steamPrice: game.steamPrice } }
+        )
+    } catch (error) {
+        console.error('Error updating Steam price:', error.message)
+    }
+}
+
 async function handleRequest(request, response) {
     response.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || '*')
     response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
@@ -484,6 +525,11 @@ async function handleRequest(request, response) {
             validateFilters(url.searchParams)
 
             const games = await watchlist.find({}).toArray()
+            for (let index = 0; index < games.length; index += PRICE_REFRESH_CONCURRENCY) {
+                const batch = games.slice(index, index + PRICE_REFRESH_CONCURRENCY)
+                await Promise.all(batch.map(refreshSteamPrice))
+            }
+
             const filtered = games.filter((game) => matchesFilters(game, url.searchParams))
             return sendJson(response, 200, filtered.map(serialize))
         }
