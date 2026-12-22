@@ -222,10 +222,6 @@ valid dates. Missing price and ProtonDB data may be `null`.
 
 ## Work distribution
 
-The table below is a provisional summary based on the authorship visible in
-the repository's commit history. Please confirm it with the group and amend it
-if the agreed task split was different.
-
 | Group member | Contributions visible in the repository |
 | --- | --- |
 | Carlos Paredes Ruiz (`user-cerre`) | Native HTTP API and MongoDB watchlist/seed; CheapShark and ProtonDB integration; SPA search, watchlist behavior, and interface styling. |
