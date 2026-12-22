@@ -224,5 +224,5 @@ valid dates. Missing price and ProtonDB data may be `null`.
 
 | Group member | Contributions visible in the repository |
 | --- | --- |
-| Carlos Paredes Ruiz (`user-cerre`) | Native HTTP API and MongoDB watchlist/seed; CheapShark and ProtonDB integration; SPA search, watchlist behavior, and interface styling. |
+| Carlos Paredes Ruiz (`user-cerre`) | Project structure and dependency configuration, native Node.js HTTP server implementation, MongoDB database integration and initialization, Watchlist management, CheapShark and ProtonDB API integration, game search and filtering functionality, responsive interface styling and animations, accessibility improvements, Electron API host configuration, server deployment configuration and technical documentation. |
 | David (`davidrcarballal`) |HTML interface restructuring, Electron desktop application setup, main and preload process implementation, IPC communication between renderer and main processes, client-server API integration, Watchlist functionality integration, interactive filter panel behavior, Steam store navigation through game covers, automatic Watchlist price updates using CheapShark, 15-minute price caching and MongoDB price synchronization.  |
