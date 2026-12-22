@@ -161,6 +161,7 @@ function createWindow() {
     })
     mainWindow.removeMenu()
     mainWindow.webContents.on('will-navigate', event => event.preventDefault())
+    // Open only allowlisted Steam game pages externally and block other popups.
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
         if (/^https:\/\/store\.steampowered\.com\/app\/\d+\/$/.test(url)) {
             shell.openExternal(url).catch(console.error)

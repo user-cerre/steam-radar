@@ -84,7 +84,7 @@ async function loadGames(query = readFilters()) {
         status.textContent = error.message || 'Unable to load games. Check that the local server is running.'
     }
 }
-
+// Close the filter panel when a click occurs outside it.
 document.addEventListener('click', (event) => {
     if (filterPanel.open && !filterPanel.contains(event.target)) filterPanel.open = false
 })

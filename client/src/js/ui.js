@@ -9,6 +9,7 @@ export function createProtonBadge(tier) {
     return protonBadge
 }
 
+// Accept only HTTPS thumbnails so game cards never load insecure image URLs.
 function getThumbnail(thumb) {
     try {
         const imageUrl = new URL(thumb)
@@ -18,6 +19,7 @@ function getThumbnail(thumb) {
     }
 }
 
+// Build each game card, including safe Steam links and image fallbacks when available.
 export function renderGames(games, container, { watchlistOnly = false, pending } = {}) {
     container.replaceChildren()
 
