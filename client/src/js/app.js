@@ -2,6 +2,7 @@ import { getWatchlist, removeFromWatchlist, saveToWatchlist, searchGames } from 
 import { renderGames } from './ui.js'
 
 const filters = document.querySelector('#filters')
+const filterPanel = filters.querySelector('.filter-panel')
 const gamesGrid = document.querySelector('#games-grid')
 const status = document.querySelector('#status')
 const pending = new Set()
@@ -83,6 +84,10 @@ async function loadGames(query = readFilters()) {
         status.textContent = error.message || 'Unable to load games. Check that the local server is running.'
     }
 }
+// Close the filter panel when a click occurs outside it.
+document.addEventListener('click', (event) => {
+    if (filterPanel.open && !filterPanel.contains(event.target)) filterPanel.open = false
+})
 
 filters.addEventListener('submit', (event) => {
     event.preventDefault()

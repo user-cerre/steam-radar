@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const http = require('http')
 const path = require('path')
 
@@ -161,7 +161,18 @@ function createWindow() {
     })
     mainWindow.removeMenu()
     mainWindow.webContents.on('will-navigate', event => event.preventDefault())
-    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // Open only allowlisted Steam game pages externally and block other popups.
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+        const steamStoreMatch = url.match(/^https:\/\/store\.steampowered\.com\/app\/(\d+)\/$/)
+        if (steamStoreMatch) {
+            const steamUrl = `steam://store/${steamStoreMatch[1]}`
+            shell.openExternal(steamUrl).catch((error) => {
+                console.error('Unable to open the Steam client:', error)
+                shell.openExternal(url).catch(console.error)
+            })
+        }
+        return { action: 'deny' }
+    })
     mainWindow.on('closed', () => {
         mainWindow = null
     })
