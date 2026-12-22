@@ -229,4 +229,4 @@ if the agreed task split was different.
 | Group member | Contributions visible in the repository |
 | --- | --- |
 | Carlos Paredes Ruiz (`user-cerre`) | Native HTTP API and MongoDB watchlist/seed; CheapShark and ProtonDB integration; SPA search, watchlist behavior, and interface styling. |
-| David (`davidrcarballal`) | Earlier interface version; Electron main/preload setup and Task 7 Electron/watchlist integration. |
+| David (`davidrcarballal`) |HTML interface restructuring, Electron desktop application setup, main and preload process implementation, IPC communication between renderer and main processes, client-server API integration, Watchlist functionality integration, interactive filter panel behavior, Steam store navigation through game covers, automatic Watchlist price updates using CheapShark, 15-minute price caching and MongoDB price synchronization.  |
